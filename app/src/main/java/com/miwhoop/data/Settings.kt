@@ -43,6 +43,8 @@ data class BandSettings(
     val model: BandModel,
     val profile: UserProfile,
     val weightKg: Double,
+    /** Centimetres. Null until the user supplies it; BMI is hidden rather than guessed. */
+    val heightCm: Double?,
     val periodicHrMinutes: Int,
     val sleepHrEnabled: Boolean,
     /**
@@ -84,6 +86,7 @@ class SettingsStore(private val context: Context) {
         val MAX_HR = intPreferencesKey("max_hr_override")
         val SLEEP_NEED = doublePreferencesKey("sleep_need_hours")
         val WEIGHT = doublePreferencesKey("weight_kg")
+        val HEIGHT = doublePreferencesKey("height_cm")
         val HR_INTERVAL = intPreferencesKey("periodic_hr_minutes")
         val SLEEP_HR = booleanPreferencesKey("sleep_hr_enabled")
         val KEEP_DATA = booleanPreferencesKey("keep_data_on_band")
@@ -104,6 +107,7 @@ class SettingsStore(private val context: Context) {
                 baselineSleepNeedHours = prefs[Keys.SLEEP_NEED] ?: 8.0,
             ),
             weightKg = prefs[Keys.WEIGHT] ?: 70.0,
+            heightCm = prefs[Keys.HEIGHT]?.takeIf { it > 0 },
             periodicHrMinutes = prefs[Keys.HR_INTERVAL] ?: 1,
             sleepHrEnabled = prefs[Keys.SLEEP_HR] ?: true,
             keepDataOnBand = prefs[Keys.KEEP_DATA] ?: true,
@@ -131,6 +135,10 @@ class SettingsStore(private val context: Context) {
             profile.maxHeartRateOverride?.let { hr -> it[Keys.MAX_HR] = hr }
                 ?: it.remove(Keys.MAX_HR)
         }
+    }
+
+    suspend fun setHeightCm(heightCm: Double) {
+        context.dataStore.edit { it[Keys.HEIGHT] = heightCm }
     }
 
     suspend fun setHrPreferences(periodicMinutes: Int, sleepHrEnabled: Boolean) {

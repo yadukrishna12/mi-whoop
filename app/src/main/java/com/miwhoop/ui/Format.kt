@@ -20,7 +20,9 @@
  */
 package com.miwhoop.ui
 
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
@@ -45,3 +47,9 @@ fun LocalDate.dayLabel(): String = when (this) {
 
 fun LocalDate.shortDay(): String =
     dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault())
+
+/** Clock time of an instant, in the phone's zone — "23:41". */
+fun Long.asClockTime(): String =
+    Instant.ofEpochSecond(this)
+        .atZone(ZoneId.systemDefault())
+        .format(DateTimeFormatter.ofPattern("HH:mm"))

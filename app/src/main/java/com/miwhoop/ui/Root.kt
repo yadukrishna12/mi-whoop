@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.Icon
@@ -46,13 +47,17 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.miwhoop.ui.theme.MiWhoopColors
 
+// Settings is reached from the gear on Today rather than a tab — it is visited twice a month,
+// and a sixth tab would make the other five harder to hit.
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     TODAY("today", "Today", Icons.Filled.Today),
     STRAIN("strain", "Strain", Icons.Filled.Bolt),
     SLEEP("sleep", "Sleep", Icons.Filled.Bedtime),
+    BODY("body", "Body", Icons.Filled.MonitorWeight),
     TRENDS("trends", "Trends", Icons.Filled.Insights),
-    SETTINGS("settings", "Settings", Icons.Filled.Settings),
 }
+
+private const val SETTINGS_ROUTE = "settings"
 
 @Composable
 fun MiWhoopRoot(viewModel: MainViewModel) {
@@ -107,11 +112,17 @@ private fun MainScaffold(viewModel: MainViewModel) {
             startDestination = Tab.TODAY.route,
             modifier = Modifier.padding(padding),
         ) {
-            composable(Tab.TODAY.route) { TodayScreen(viewModel) }
+            composable(Tab.TODAY.route) {
+                TodayScreen(
+                    viewModel = viewModel,
+                    onOpenSettings = { navController.navigate(SETTINGS_ROUTE) },
+                )
+            }
             composable(Tab.STRAIN.route) { StrainScreen(viewModel) }
             composable(Tab.SLEEP.route) { SleepScreen(viewModel) }
+            composable(Tab.BODY.route) { BodyScreen(viewModel) }
             composable(Tab.TRENDS.route) { TrendsScreen(viewModel) }
-            composable(Tab.SETTINGS.route) { SettingsScreen(viewModel) }
+            composable(SETTINGS_ROUTE) { SettingsScreen(viewModel) }
         }
     }
 }

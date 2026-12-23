@@ -29,7 +29,9 @@ import com.miwhoop.ble.BandScanner
 import com.miwhoop.ble.ScanState
 import com.miwhoop.data.BandSettings
 import com.miwhoop.data.DailyMetricsEntity
+import com.miwhoop.data.WeightEntryEntity
 import com.miwhoop.data.SyncStatus
+import com.miwhoop.metrics.SleepSession
 import com.miwhoop.metrics.UserProfile
 import com.miwhoop.sync.BandService
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,7 +41,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -77,6 +81,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .map { rows -> rows.lastOrNull { it.epochDay == selectedDay.value.minusDays(1).toEpochDay() } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** The staged night for the selected day, for the timeline on the sleep screen. */
+    val sleepSession: StateFlow<SleepSession?> = combine(selectedDay, today) { day, _ -> day }
+        .mapLatest { repository.sleepSessionFor(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun previousDay() {
+        selectedDay.value = selectedDay.value.minusDays(1)
+    }
+
+    /** Never walks past today; there is nothing recorded in the future. */
+    fun nextDay() {
+        val candidate = selectedDay.value.plusDays(1)
+        if (!candidate.isAfter(LocalDate.now())) selectedDay.value = candidate
+    }
+
+    val canGoForward: StateFlow<Boolean> = selectedDay
+        .map { it.isBefore(LocalDate.now()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     private val _scanState = MutableStateFlow<ScanState>(ScanState.Idle)
     val scanState: StateFlow<ScanState> = _scanState.asStateFlow()
     private var scanJob: Job? = null
@@ -103,6 +126,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         super.onCleared()
         scanJob?.cancel()
+    }
+
+    // --- Body ------------------------------------------------------------------------------
+
+    val latestWeight: StateFlow<WeightEntryEntity?> = repository.observeLatestWeight()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Oldest first, so the trend and rate helpers can take the tail. */
+    val weightHistory: StateFlow<List<WeightEntryEntity>> =
+        repository.observeWeights(LocalDate.now().minusDays(89), LocalDate.now())
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun logWeight(weightKg: Double) {
+        if (weightKg <= 0) return
+        viewModelScope.launch { repository.logWeight(LocalDate.now(), weightKg) }
+    }
+
+    fun setHeightCm(heightCm: Double) {
+        if (heightCm <= 0) return
+        viewModelScope.launch { repository.setHeightCm(heightCm) }
     }
 
     private val _heartRateProbe = MutableStateFlow(HeartRateProbe())

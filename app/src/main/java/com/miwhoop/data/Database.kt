@@ -30,6 +30,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "activity_minutes")
@@ -75,6 +77,31 @@ data class DailyMetricsEntity(
     val hrCoverageMinutes: Int,
     val computedAtEpochSeconds: Long,
 )
+
+/** One weigh-in per day. Daily weight is noisy, so the UI reads the trend, not the entry. */
+@Entity(tableName = "weight_log")
+data class WeightEntryEntity(
+    @PrimaryKey val epochDay: Long,
+    val weightKg: Double,
+)
+
+@Dao
+interface WeightDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entry: WeightEntryEntity)
+
+    @Query("SELECT * FROM weight_log ORDER BY epochDay DESC LIMIT 1")
+    fun observeLatest(): Flow<WeightEntryEntity?>
+
+    @Query("SELECT * FROM weight_log WHERE epochDay BETWEEN :from AND :to ORDER BY epochDay")
+    fun observeRange(from: Long, to: Long): Flow<List<WeightEntryEntity>>
+
+    @Query("SELECT * FROM weight_log ORDER BY epochDay DESC LIMIT :limit")
+    suspend fun recent(limit: Int): List<WeightEntryEntity>
+
+    @Query("DELETE FROM weight_log WHERE epochDay = :epochDay")
+    suspend fun delete(epochDay: Long)
+}
 
 @Dao
 interface ActivityDao {
@@ -132,16 +159,33 @@ interface DailyMetricsDao {
         ActivityMinuteEntity::class,
         StressMinuteEntity::class,
         DailyMetricsEntity::class,
+        WeightEntryEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class MiWhoopDatabase : RoomDatabase() {
     abstract fun activityDao(): ActivityDao
     abstract fun stressDao(): StressDao
     abstract fun dailyMetricsDao(): DailyMetricsDao
+    abstract fun weightDao(): WeightDao
 
     companion object {
+        /**
+         * Adds the weight log. Written out rather than falling back to a destructive migration,
+         * because by the time this ships there is already real history in the database.
+         */
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `weight_log` (" +
+                        "`epochDay` INTEGER NOT NULL, " +
+                        "`weightKg` REAL NOT NULL, " +
+                        "PRIMARY KEY(`epochDay`))",
+                )
+            }
+        }
+
         @Volatile private var instance: MiWhoopDatabase? = null
 
         fun get(context: Context): MiWhoopDatabase =
@@ -150,7 +194,7 @@ abstract class MiWhoopDatabase : RoomDatabase() {
                     context.applicationContext,
                     MiWhoopDatabase::class.java,
                     "miwhoop.db",
-                ).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
             }
     }
 }

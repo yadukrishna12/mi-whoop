@@ -31,6 +31,7 @@ import com.miwhoop.ble.StressMinute
 import com.miwhoop.metrics.Physiology
 import com.miwhoop.metrics.Recovery
 import com.miwhoop.metrics.Sleep
+import com.miwhoop.metrics.SleepSession
 import com.miwhoop.metrics.Strain
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -72,6 +73,20 @@ class BandRepository(
 
     fun observeRange(from: LocalDate, to: LocalDate): Flow<List<DailyMetricsEntity>> =
         db.dailyMetricsDao().observeRange(from.toEpochDay(), to.toEpochDay())
+
+    /**
+     * The night that belongs to [day]: the one that ended that morning. Same window the metric
+     * recomputation uses, so the screen and the score can never disagree.
+     */
+    suspend fun sleepSessionFor(day: LocalDate): SleepSession? = withContext(Dispatchers.IO) {
+        val zone = ZoneId.systemDefault()
+        val settings = settingsStore.current()
+        val nightStart = day.minusDays(1).atStartOfDay(zone).plusHours(12).toEpochSecond()
+        val nightEnd = day.atStartOfDay(zone).plusHours(12).toEpochSecond()
+        val minutes = db.activityDao().between(nightStart, nightEnd).map { it.toDomain() }
+        val sessions = Sleep.sessions(minutes, stagesKnown = settings.model.hasSleepStages)
+        Sleep.mainSession(sessions, day.atStartOfDay(zone).toEpochSecond())
+    }
 
     suspend fun activityMinutesFor(day: LocalDate): List<ActivityMinuteEntity> {
         val zone = ZoneId.systemDefault()
@@ -329,6 +344,25 @@ class BandRepository(
             ),
         )
     }
+
+    // --- Body ------------------------------------------------------------------------------
+
+    fun observeLatestWeight(): Flow<WeightEntryEntity?> = db.weightDao().observeLatest()
+
+    fun observeWeights(from: LocalDate, to: LocalDate): Flow<List<WeightEntryEntity>> =
+        db.weightDao().observeRange(from.toEpochDay(), to.toEpochDay())
+
+    /**
+     * Records a weigh-in and keeps the profile weight in step, since the calorie estimate reads
+     * from the profile rather than the log.
+     */
+    suspend fun logWeight(day: LocalDate, weightKg: Double) = withContext(Dispatchers.IO) {
+        db.weightDao().upsert(WeightEntryEntity(day.toEpochDay(), weightKg))
+        val settings = settingsStore.current()
+        settingsStore.setProfile(settings.profile, weightKg)
+    }
+
+    suspend fun setHeightCm(heightCm: Double) = settingsStore.setHeightCm(heightCm)
 
     suspend fun saveBand(mac: String, authKeyHex: String, model: BandModel) =
         settingsStore.setBand(mac, authKeyHex, model)

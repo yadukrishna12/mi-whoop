@@ -30,8 +30,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,7 +56,7 @@ import com.miwhoop.ui.theme.MiWhoopColors
 import kotlin.math.roundToInt
 
 @Composable
-fun TodayScreen(viewModel: MainViewModel) {
+fun TodayScreen(viewModel: MainViewModel, onOpenSettings: () -> Unit = {}) {
     val metrics by viewModel.today.collectAsStateWithLifecycle()
     val day by viewModel.day.collectAsStateWithLifecycle()
     val status by viewModel.syncStatus.collectAsStateWithLifecycle()
@@ -75,7 +79,16 @@ fun TodayScreen(viewModel: MainViewModel) {
                 style = MaterialTheme.typography.headlineSmall,
                 color = MiWhoopColors.OnSurface,
             )
-            SyncChip(status) { viewModel.syncNow() }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SyncChip(status) { viewModel.syncNow() }
+                IconButton(onClick = onOpenSettings) {
+                    Icon(
+                        Icons.Filled.Settings,
+                        contentDescription = "Settings",
+                        tint = MiWhoopColors.Muted,
+                    )
+                }
+            }
         }
 
         if (metrics == null) {
