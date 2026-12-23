@@ -41,6 +41,16 @@ Stated up front, because people arrive here comparing against a Whoop:
 MiWhoop tries never to invent a number it cannot measure. Where data is missing
 it says so.
 
+## Why the numbers are what they are
+
+Every threshold, weight and curve in the app is documented in
+[docs/evidence.md](docs/evidence.md) — the finding, the source, what MiWhoop does
+with it, and how much confidence it deserves. Constants that are our own
+judgement rather than a research finding are listed separately there, so nobody
+mistakes one for the other.
+
+If you change a constant, change its entry in that document too.
+
 ## How the scores work
 
 - **Strain (0–21)** — Banister TRIMP accumulated per minute, mapped through a
@@ -104,6 +114,8 @@ Good places to start:
 - **The exercise library** — muscle-group mappings are what power weekly volume
   tracking, and the list is currently thin.
 - **Testing against real hardware**, especially a Band 4 or 6.
+- **The open items in [docs/evidence.md](docs/evidence.md)** — places where the
+  code and the evidence currently disagree, each one self-contained.
 
 ## Licence
 
