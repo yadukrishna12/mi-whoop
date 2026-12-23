@@ -27,6 +27,7 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
 import android.os.Build
 import android.util.Log
@@ -251,19 +252,37 @@ class BandClient(
     @Suppress("DEPRECATION")
     suspend fun write(service: UUID, char: UUID, value: ByteArray, withResponse: Boolean = true) {
         val c = characteristic(service, char)
-        val type = if (withResponse) {
-            BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-        } else {
-            BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+        // Honour what the characteristic actually advertises. Forcing write-with-response on a
+        // characteristic that only supports write-without-response makes the band answer
+        // GATT_REQUEST_NOT_SUPPORTED (6), which is a rejection of the procedure, not the data.
+        val canWriteWithResponse =
+            c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0
+        val canWriteNoResponse =
+            c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0
+        val type = when {
+            withResponse && canWriteWithResponse -> BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+            canWriteNoResponse -> BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+            canWriteWithResponse -> BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+            else -> BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
         }
+        Log.d(
+            TAG,
+            "write $char props=0x%02x withResponse=%b type=%d len=%d"
+                .format(c.properties, withResponse, type, value.size),
+        )
         op {
             val g = gatt ?: throw BandException("Not connected")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                g.writeCharacteristic(c, value, type)
+                val rc = g.writeCharacteristic(c, value, type)
+                if (rc != BluetoothStatusCodes.SUCCESS) {
+                    throw BandException("writeCharacteristic($char) refused locally, code $rc")
+                }
             } else {
                 c.writeType = type
                 c.value = value
-                g.writeCharacteristic(c)
+                if (!g.writeCharacteristic(c)) {
+                    throw BandException("writeCharacteristic($char) refused locally")
+                }
             }
         }
     }
@@ -317,7 +336,9 @@ class BandClient(
             HuamiProtocol.requestRandomNumber(),
         )
 
+        Log.d(TAG, "auth: challenge requested")
         val challenge = withTimeout(10_000) { authInbox.receive() }
+        Log.d(TAG, "auth: challenge frame ${challenge.toHex()}")
         if (challenge.size < 19 ||
             challenge[0] != HuamiProtocol.AUTH_RESPONSE ||
             (challenge[1].toInt() and 0x0f).toByte() != HuamiProtocol.AUTH_REQUEST_RANDOM ||
@@ -335,7 +356,9 @@ class BandClient(
             HuamiProtocol.sendEncrypted(encrypted),
         )
 
+        Log.d(TAG, "auth: encrypted response sent")
         val result = withTimeout(10_000) { authInbox.receive() }
+        Log.d(TAG, "auth: result frame ${result.toHex()}")
         val isSendEncrypted = (result[1].toInt() and 0x0f).toByte() == HuamiProtocol.AUTH_SEND_ENCRYPTED
         when {
             result[0] == HuamiProtocol.AUTH_RESPONSE && isSendEncrypted &&

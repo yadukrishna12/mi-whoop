@@ -24,6 +24,7 @@ import android.util.Log
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
 import java.util.Calendar
 
@@ -134,15 +135,12 @@ class FetchOperation(
         val chunks = mutableListOf<Chunk>()
         val cursor = since.clone() as Calendar
 
+        try {
         repeat(maxWindows) { window ->
             client.drainInboxes()
             client.writeControl(HuamiProtocol.fetchCommand(type, cursor))
 
-            val meta = try {
-                client.awaitControl()
-            } catch (e: TimeoutCancellationException) {
-                throw BandException("Band did not answer the ${type.name} fetch request")
-            }
+            val meta = awaitMetadata(type)
 
             if (meta.size < 3 || meta[0] != HuamiProtocol.RESPONSE) {
                 throw BandException("Bad fetch metadata: ${meta.toHex()}")
@@ -179,6 +177,12 @@ class FetchOperation(
             }
             if (minutes == 0) return chunks
             cursor.timeInMillis = start.timeInMillis + minutes * 60_000L
+        }
+        } catch (e: BandException) {
+            // Keep whatever transferred cleanly; losing six good days because window seven
+            // misbehaved would be worse than a short sync.
+            if (chunks.isEmpty()) throw e
+            Log.w(TAG, "${type.name} fetch stopped early after ${chunks.size} window(s): ${e.message}")
         }
         return chunks
     }
@@ -232,7 +236,45 @@ class FetchOperation(
         return buffer.toByteArray()
     }
 
+    /**
+     * Waits for the band's answer to a start-date request.
+     *
+     * The band echoes an acknowledgement frame (`10 03 01`) a moment after we ack a finished
+     * window. That echo can land after we have already asked for the next window, so it has to be
+     * skipped here rather than mistaken for the next window's metadata.
+     */
+    private suspend fun awaitMetadata(
+        type: HuamiProtocol.FetchType,
+        timeoutMs: Long = 15_000,
+    ): ByteArray {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (true) {
+            val remaining = deadline - System.currentTimeMillis()
+            if (remaining <= 0) {
+                throw BandException("Band did not answer the ${type.name} fetch request")
+            }
+            val frame = try {
+                client.awaitControl(remaining)
+            } catch (e: TimeoutCancellationException) {
+                throw BandException("Band did not answer the ${type.name} fetch request")
+            }
+            val isAckEcho = frame.size >= 2 &&
+                frame[0] == HuamiProtocol.RESPONSE &&
+                frame[1] == HuamiProtocol.CMD_ACK_ACTIVITY_DATA
+            if (isAckEcho) {
+                Log.d(TAG, "skipping late ack echo: ${frame.toHex()}")
+                continue
+            }
+            return frame
+        }
+    }
+
     private suspend fun ack() {
-        runCatching { client.writeControl(byteArrayOf(HuamiProtocol.CMD_ACK_ACTIVITY_DATA)) }
+        runCatching {
+            client.writeControl(byteArrayOf(HuamiProtocol.CMD_ACK_ACTIVITY_DATA))
+            // Consume the echo here when it is prompt, so it cannot be mistaken for the next
+            // window's metadata. awaitMetadata() skips it too, for when it is not.
+            withTimeoutOrNull(1_500) { client.awaitControl(1_500) }
+        }
     }
 }

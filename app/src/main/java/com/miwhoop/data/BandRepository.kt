@@ -155,6 +155,7 @@ class BandRepository(
                 finishedAt = System.currentTimeMillis(),
             ).also { _status.value = it }
         } catch (e: BandException) {
+            Log.w(TAG, "sync failed: ${e.message}")
             fail(e.message ?: "Band error")
         } catch (e: Exception) {
             Log.e(TAG, "sync failed", e)
