@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "note": "Muscle mappings drive weekly volume. 'primary' counts as a full set, 'secondary' as a fraction. Add entries freely; ids must be unique and stable, because logged sets reference them.",
+  "exercises": [
+    {"id": "barbell-bench-press", "name": "Barbell bench press", "equipment": "BARBELL", "primary": ["CHEST"], "secondary": ["TRICEPS", "SHOULDERS"]},
+    {"id": "incline-barbell-press", "name": "Incline barbell press", "equipment": "BARBELL", "primary": ["CHEST"], "secondary": ["SHOULDERS", "TRICEPS"]},
+    {"id": "dumbbell-bench-press", "name": "Dumbbell bench press", "equipment": "DUMBBELL", "primary": ["CHEST"], "secondary": ["TRICEPS", "SHOULDERS"]},
+    {"id": "incline-dumbbell-press", "name": "Incline dumbbell press", "equipment": "DUMBBELL", "primary": ["CHEST"], "secondary": ["SHOULDERS", "TRICEPS"]},
+    {"id": "machine-chest-press", "name": "Machine chest press", "equipment": "MACHINE", "primary": ["CHEST"], "secondary": ["TRICEPS"]},
+    {"id": "cable-fly", "name": "Cable fly", "equipment": "CABLE", "primary": ["CHEST"], "secondary": []},
+    {"id": "pec-deck", "name": "Pec deck", "equipment": "MACHINE", "primary": ["CHEST"], "secondary": []},
+    {"id": "push-up", "name": "Push-up", "equipment": "BODYWEIGHT", "primary": ["CHEST"], "secondary": ["TRICEPS", "SHOULDERS", "CORE"]},
+    {"id": "dip", "name": "Dip", "equipment": "BODYWEIGHT", "primary": ["CHEST"], "secondary": ["TRICEPS", "SHOULDERS"]},
+
+    {"id": "pull-up", "name": "Pull-up", "equipment": "BODYWEIGHT", "primary": ["BACK"], "secondary": ["BICEPS", "FOREARMS"]},
+    {"id": "chin-up", "name": "Chin-up", "equipment": "BODYWEIGHT", "primary": ["BACK"], "secondary": ["BICEPS"]},
+    {"id": "lat-pulldown", "name": "Lat pulldown", "equipment": "CABLE", "primary": ["BACK"], "secondary": ["BICEPS"]},
+    {"id": "barbell-row", "name": "Barbell row", "equipment": "BARBELL", "primary": ["BACK"], "secondary": ["BICEPS", "TRAPS"]},
+    {"id": "dumbbell-row", "name": "Dumbbell row", "equipment": "DUMBBELL", "primary": ["BACK"], "secondary": ["BICEPS", "TRAPS"]},
+    {"id": "seated-cable-row", "name": "Seated cable row", "equipment": "CABLE", "primary": ["BACK"], "secondary": ["BICEPS", "TRAPS"]},
+    {"id": "t-bar-row", "name": "T-bar row", "equipment": "BARBELL", "primary": ["BACK"], "secondary": ["BICEPS", "TRAPS"]},
+    {"id": "straight-arm-pulldown", "name": "Straight-arm pulldown", "equipment": "CABLE", "primary": ["BACK"], "secondary": []},
+    {"id": "deadlift", "name": "Deadlift", "equipment": "BARBELL", "primary": ["BACK", "HAMSTRINGS", "GLUTES"], "secondary": ["TRAPS", "QUADS", "FOREARMS", "CORE"]},
+    {"id": "rack-pull", "name": "Rack pull", "equipment": "BARBELL", "primary": ["BACK"], "secondary": ["TRAPS", "GLUTES", "FOREARMS"]},
+
+    {"id": "overhead-press", "name": "Overhead press", "equipment": "BARBELL", "primary": ["SHOULDERS"], "secondary": ["TRICEPS", "CORE"]},
+    {"id": "dumbbell-shoulder-press", "name": "Dumbbell shoulder press", "equipment": "DUMBBELL", "primary": ["SHOULDERS"], "secondary": ["TRICEPS"]},
+    {"id": "lateral-raise", "name": "Lateral raise", "equipment": "DUMBBELL", "primary": ["SHOULDERS"], "secondary": []},
+    {"id": "cable-lateral-raise", "name": "Cable lateral raise", "equipment": "CABLE", "primary": ["SHOULDERS"], "secondary": []},
+    {"id": "rear-delt-fly", "name": "Rear delt fly", "equipment": "DUMBBELL", "primary": ["SHOULDERS"], "secondary": ["BACK"]},
+    {"id": "face-pull", "name": "Face pull", "equipment": "CABLE", "primary": ["SHOULDERS"], "secondary": ["BACK", "TRAPS"]},
+    {"id": "upright-row", "name": "Upright row", "equipment": "BARBELL", "primary": ["SHOULDERS"], "secondary": ["TRAPS", "BICEPS"]},
+    {"id": "shrug", "name": "Shrug", "equipment": "DUMBBELL", "primary": ["TRAPS"], "secondary": ["FOREARMS"]},
+
+    {"id": "barbell-curl", "name": "Barbell curl", "equipment": "BARBELL", "primary": ["BICEPS"], "secondary": ["FOREARMS"]},
+    {"id": "dumbbell-curl", "name": "Dumbbell curl", "equipment": "DUMBBELL", "primary": ["BICEPS"], "secondary": ["FOREARMS"]},
+    {"id": "incline-dumbbell-curl", "name": "Incline dumbbell curl", "equipment": "DUMBBELL", "primary": ["BICEPS"], "secondary": []},
+    {"id": "hammer-curl", "name": "Hammer curl", "equipment": "DUMBBELL", "primary": ["BICEPS"], "secondary": ["FOREARMS"]},
+    {"id": "preacher-curl", "name": "Preacher curl", "equipment": "MACHINE", "primary": ["BICEPS"], "secondary": []},
+    {"id": "cable-curl", "name": "Cable curl", "equipment": "CABLE", "primary": ["BICEPS"], "secondary": ["FOREARMS"]},
+
+    {"id": "close-grip-bench-press", "name": "Close-grip bench press", "equipment": "BARBELL", "primary": ["TRICEPS"], "secondary": ["CHEST", "SHOULDERS"]},
+    {"id": "triceps-pushdown", "name": "Triceps pushdown", "equipment": "CABLE", "primary": ["TRICEPS"], "secondary": []},
+    {"id": "overhead-triceps-extension", "name": "Overhead triceps extension", "equipment": "CABLE", "primary": ["TRICEPS"], "secondary": []},
+    {"id": "skull-crusher", "name": "Skull crusher", "equipment": "BARBELL", "primary": ["TRICEPS"], "secondary": []},
+    {"id": "triceps-kickback", "name": "Triceps kickback", "equipment": "DUMBBELL", "primary": ["TRICEPS"], "secondary": []},
+
+    {"id": "back-squat", "name": "Back squat", "equipment": "BARBELL", "primary": ["QUADS"], "secondary": ["GLUTES", "HAMSTRINGS", "CORE"]},
+    {"id": "front-squat", "name": "Front squat", "equipment": "BARBELL", "primary": ["QUADS"], "secondary": ["GLUTES", "CORE"]},
+    {"id": "hack-squat", "name": "Hack squat", "equipment": "MACHINE", "primary": ["QUADS"], "secondary": ["GLUTES"]},
+    {"id": "leg-press", "name": "Leg press", "equipment": "MACHINE", "primary": ["QUADS"], "secondary": ["GLUTES", "HAMSTRINGS"]},
+    {"id": "bulgarian-split-squat", "name": "Bulgarian split squat", "equipment": "DUMBBELL", "primary": ["QUADS", "GLUTES"], "secondary": ["HAMSTRINGS"]},
+    {"id": "walking-lunge", "name": "Walking lunge", "equipment": "DUMBBELL", "primary": ["QUADS", "GLUTES"], "secondary": ["HAMSTRINGS"]},
+    {"id": "leg-extension", "name": "Leg extension", "equipment": "MACHINE", "primary": ["QUADS"], "secondary": []},
+
+    {"id": "romanian-deadlift", "name": "Romanian deadlift", "equipment": "BARBELL", "primary": ["HAMSTRINGS"], "secondary": ["GLUTES", "BACK"]},
+    {"id": "lying-leg-curl", "name": "Lying leg curl", "equipment": "MACHINE", "primary": ["HAMSTRINGS"], "secondary": ["CALVES"]},
+    {"id": "seated-leg-curl", "name": "Seated leg curl", "equipment": "MACHINE", "primary": ["HAMSTRINGS"], "secondary": []},
+    {"id": "good-morning", "name": "Good morning", "equipment": "BARBELL", "primary": ["HAMSTRINGS"], "secondary": ["GLUTES", "BACK"]},
+
+    {"id": "hip-thrust", "name": "Hip thrust", "equipment": "BARBELL", "primary": ["GLUTES"], "secondary": ["HAMSTRINGS"]},
+    {"id": "cable-kickback", "name": "Cable glute kickback", "equipment": "CABLE", "primary": ["GLUTES"], "secondary": ["HAMSTRINGS"]},
+
+    {"id": "standing-calf-raise", "name": "Standing calf raise", "equipment": "MACHINE", "primary": ["CALVES"], "secondary": []},
+    {"id": "seated-calf-raise", "name": "Seated calf raise", "equipment": "MACHINE", "primary": ["CALVES"], "secondary": []},
+
+    {"id": "plank", "name": "Plank", "equipment": "BODYWEIGHT", "primary": ["CORE"], "secondary": []},
+    {"id": "hanging-leg-raise", "name": "Hanging leg raise", "equipment": "BODYWEIGHT", "primary": ["CORE"], "secondary": ["FOREARMS"]},
+    {"id": "cable-crunch", "name": "Cable crunch", "equipment": "CABLE", "primary": ["CORE"], "secondary": []},
+    {"id": "ab-wheel-rollout", "name": "Ab wheel rollout", "equipment": "OTHER", "primary": ["CORE"], "secondary": ["BACK"]}
+  ]
+}

@@ -160,8 +160,14 @@ interface DailyMetricsDao {
         StressMinuteEntity::class,
         DailyMetricsEntity::class,
         WeightEntryEntity::class,
+        ExerciseEntity::class,
+        ProgramEntity::class,
+        ProgramDayEntity::class,
+        ProgramExerciseEntity::class,
+        SessionEntity::class,
+        LoggedSetEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class MiWhoopDatabase : RoomDatabase() {
@@ -169,6 +175,9 @@ abstract class MiWhoopDatabase : RoomDatabase() {
     abstract fun stressDao(): StressDao
     abstract fun dailyMetricsDao(): DailyMetricsDao
     abstract fun weightDao(): WeightDao
+    abstract fun exerciseDao(): ExerciseDao
+    abstract fun programDao(): ProgramDao
+    abstract fun sessionDao(): SessionDao
 
     companion object {
         /**
@@ -186,6 +195,13 @@ abstract class MiWhoopDatabase : RoomDatabase() {
             }
         }
 
+        /** Training: exercise library, programmes and logged sets. DDL filled in below. */
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_2_3_STATEMENTS.forEach(db::execSQL)
+            }
+        }
+
         @Volatile private var instance: MiWhoopDatabase? = null
 
         fun get(context: Context): MiWhoopDatabase =
@@ -194,7 +210,24 @@ abstract class MiWhoopDatabase : RoomDatabase() {
                     context.applicationContext,
                     MiWhoopDatabase::class.java,
                     "miwhoop.db",
-                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
             }
     }
 }
+
+/**
+ * DDL for migration 2 -> 3, copied verbatim from Room's exported schema so the runtime identity
+ * check cannot fail on a hand-written mismatch.
+ */
+internal val MIGRATION_2_3_STATEMENTS: List<String> = listOf(
+    "CREATE TABLE IF NOT EXISTS `exercises` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `equipment` TEXT NOT NULL, `primaryMuscles` TEXT NOT NULL, `secondaryMuscles` TEXT NOT NULL, `isCustom` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+    "CREATE TABLE IF NOT EXISTS `programs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `splitType` TEXT NOT NULL, `daysPerWeek` INTEGER NOT NULL, `isActive` INTEGER NOT NULL, `createdEpochDay` INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS `program_days` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `programId` INTEGER NOT NULL, `position` INTEGER NOT NULL, `label` TEXT NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS `index_program_days_programId` ON `program_days` (`programId`)",
+    "CREATE TABLE IF NOT EXISTS `program_exercises` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dayId` INTEGER NOT NULL, `position` INTEGER NOT NULL, `exerciseId` TEXT NOT NULL, `targetSets` INTEGER NOT NULL, `repLow` INTEGER NOT NULL, `repHigh` INTEGER NOT NULL, `targetRir` INTEGER NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS `index_program_exercises_dayId` ON `program_exercises` (`dayId`)",
+    "CREATE TABLE IF NOT EXISTS `sessions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `programDayId` INTEGER, `label` TEXT NOT NULL, `startedEpochSeconds` INTEGER NOT NULL, `endedEpochSeconds` INTEGER)",
+    "CREATE TABLE IF NOT EXISTS `logged_sets` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sessionId` INTEGER NOT NULL, `exerciseId` TEXT NOT NULL, `setIndex` INTEGER NOT NULL, `weightKg` REAL NOT NULL, `reps` INTEGER NOT NULL, `rir` INTEGER, `epochSeconds` INTEGER NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS `index_logged_sets_sessionId` ON `logged_sets` (`sessionId`)",
+    "CREATE INDEX IF NOT EXISTS `index_logged_sets_exerciseId` ON `logged_sets` (`exerciseId`)",
+)
