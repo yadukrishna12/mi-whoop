@@ -39,12 +39,15 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -183,6 +186,39 @@ fun SettingsScreen(viewModel: MainViewModel) {
                 StatRow("Address", settings?.macAddress ?: "--")
                 StatRow("Auth key", if (settings?.authKeyBytes != null) "Stored" else "Missing")
                 StatRow("Background HR", "every ${settings?.periodicHrMinutes ?: 1} min")
+                // The default protects the vendor app's data; turning it off is a deliberate act.
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            "Keep data on the band",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MiWhoopColors.Muted,
+                        )
+                        Text(
+                            if (settings?.keepDataOnBand != false) {
+                                "Zepp Life can still read it. Costs a little sync time."
+                            } else {
+                                "The band discards data once synced — Zepp Life will miss it."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MiWhoopColors.Faint,
+                        )
+                    }
+                    Switch(
+                        checked = settings?.keepDataOnBand != false,
+                        onCheckedChange = { viewModel.setKeepDataOnBand(it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MiWhoopColors.Background,
+                            checkedTrackColor = MiWhoopColors.Strain,
+                            uncheckedThumbColor = MiWhoopColors.Muted,
+                            uncheckedTrackColor = MiWhoopColors.SurfaceRaised,
+                        ),
+                    )
+                }
                 StatRow(
                     "Last sync",
                     when (val s = status) {

@@ -132,6 +132,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun setKeepDataOnBand(keep: Boolean) {
+        viewModelScope.launch { repository.setKeepDataOnBand(keep) }
+    }
+
     fun forgetBand() {
         viewModelScope.launch { repository.forgetBand() }
     }

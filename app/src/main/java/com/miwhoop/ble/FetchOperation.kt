@@ -67,6 +67,12 @@ private data class Chunk(val start: Calendar, val payload: ByteArray)
 class FetchOperation(
     private val client: BandClient,
     private val model: BandModel,
+    /**
+     * When true, finished windows are not acknowledged. The band treats an acknowledgement as
+     * "you have this now" and stops replaying it, so acking silently takes the data away from
+     * any other app — Zepp Life included.
+     */
+    private val keepDataOnBand: Boolean = true,
 ) {
 
     suspend fun fetchActivity(since: Calendar, maxWindows: Int = 40): List<ActivityMinute> {
@@ -176,7 +182,19 @@ class FetchOperation(
                 else -> payload.size
             }
             if (minutes == 0) return chunks
-            cursor.timeInMillis = start.timeInMillis + minutes * 60_000L
+
+            val next = start.timeInMillis + minutes * 60_000L
+            if (next <= cursor.timeInMillis) {
+                // The window did not advance us. Without this the loop would re-request the same
+                // span forever, which matters far more now that we no longer ack.
+                Log.w(TAG, "${'$'}{type.name} window ${'$'}window did not advance the cursor; stopping")
+                return chunks
+            }
+            if (next >= System.currentTimeMillis()) {
+                cursor.timeInMillis = next
+                return chunks
+            }
+            cursor.timeInMillis = next
         }
         } catch (e: BandException) {
             // Keep whatever transferred cleanly; losing six good days because window seven
@@ -269,7 +287,15 @@ class FetchOperation(
         }
     }
 
+    /**
+     * Acknowledges a finished window, unless the band is meant to keep its copy.
+     *
+     * Not acking does not stop the next window: each round re-issues a start-date request with an
+     * advanced cursor, so the band serves from wherever we ask regardless. The acknowledgement
+     * only decides whether it discards what it has already handed over.
+     */
     private suspend fun ack() {
+        if (keepDataOnBand) return
         runCatching {
             client.writeControl(byteArrayOf(HuamiProtocol.CMD_ACK_ACTIVITY_DATA))
             // Consume the echo here when it is prompt, so it cannot be mistaken for the next

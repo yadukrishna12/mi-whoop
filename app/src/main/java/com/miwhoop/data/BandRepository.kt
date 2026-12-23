@@ -114,7 +114,7 @@ class BandRepository(
                 client.setSleepHrMeasurement(settings.sleepHrEnabled)
             }.onFailure { Log.w(TAG, "could not apply HR preferences", it) }
 
-            val fetcher = FetchOperation(client, settings.model)
+            val fetcher = FetchOperation(client, settings.model, settings.keepDataOnBand)
 
             _status.value = SyncStatus.Running("Fetching activity")
             val activitySince = calendarFor(
@@ -335,6 +335,8 @@ class BandRepository(
 
     suspend fun saveProfile(profile: com.miwhoop.metrics.UserProfile, weightKg: Double) =
         settingsStore.setProfile(profile, weightKg)
+
+    suspend fun setKeepDataOnBand(keep: Boolean) = settingsStore.setKeepDataOnBand(keep)
 
     suspend fun forgetBand() = settingsStore.clearBand()
 }

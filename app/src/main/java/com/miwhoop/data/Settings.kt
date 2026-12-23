@@ -45,6 +45,12 @@ data class BandSettings(
     val weightKg: Double,
     val periodicHrMinutes: Int,
     val sleepHrEnabled: Boolean,
+    /**
+     * When true, fetched data is never acknowledged, so the band keeps its own copy and the
+     * vendor app can still read it. Defaults to true: re-reading minutes we already hold is
+     * cheap and idempotent, whereas destroying data Zepp Life has not seen is not recoverable.
+     */
+    val keepDataOnBand: Boolean,
     val lastActivitySyncEpochSeconds: Long,
     val lastStressSyncEpochSeconds: Long,
 ) {
@@ -80,6 +86,7 @@ class SettingsStore(private val context: Context) {
         val WEIGHT = doublePreferencesKey("weight_kg")
         val HR_INTERVAL = intPreferencesKey("periodic_hr_minutes")
         val SLEEP_HR = booleanPreferencesKey("sleep_hr_enabled")
+        val KEEP_DATA = booleanPreferencesKey("keep_data_on_band")
         val LAST_ACTIVITY_SYNC = longPreferencesKey("last_activity_sync")
         val LAST_STRESS_SYNC = longPreferencesKey("last_stress_sync")
     }
@@ -99,6 +106,7 @@ class SettingsStore(private val context: Context) {
             weightKg = prefs[Keys.WEIGHT] ?: 70.0,
             periodicHrMinutes = prefs[Keys.HR_INTERVAL] ?: 1,
             sleepHrEnabled = prefs[Keys.SLEEP_HR] ?: true,
+            keepDataOnBand = prefs[Keys.KEEP_DATA] ?: true,
             lastActivitySyncEpochSeconds = prefs[Keys.LAST_ACTIVITY_SYNC] ?: 0L,
             lastStressSyncEpochSeconds = prefs[Keys.LAST_STRESS_SYNC] ?: 0L,
         )
@@ -130,6 +138,10 @@ class SettingsStore(private val context: Context) {
             it[Keys.HR_INTERVAL] = periodicMinutes
             it[Keys.SLEEP_HR] = sleepHrEnabled
         }
+    }
+
+    suspend fun setKeepDataOnBand(keep: Boolean) {
+        context.dataStore.edit { it[Keys.KEEP_DATA] = keep }
     }
 
     suspend fun setLastActivitySync(epochSeconds: Long) {
