@@ -1,0 +1,150 @@
+/*
+ * Copyright (C) 2026 Yadukrishna S P and MiWhoop contributors
+ *
+ * This file is part of MiWhoop.
+ *
+ * MiWhoop is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License as published by the Free
+ * Software Foundation, either version 3 of the License, or (at your option) any
+ * later version.
+ *
+ * MiWhoop is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+ * A PARTICULAR PURPOSE. See the GNU Affero General Public License for more
+ * details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.miwhoop.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.miwhoop.MiWhoopApp
+import com.miwhoop.ble.BandModel
+import com.miwhoop.ble.BandScanner
+import com.miwhoop.ble.ScanState
+import com.miwhoop.data.BandSettings
+import com.miwhoop.data.DailyMetricsEntity
+import com.miwhoop.data.SyncStatus
+import com.miwhoop.metrics.UserProfile
+import com.miwhoop.sync.BandService
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+data class HeartRateProbe(
+    val inProgress: Boolean = false,
+    val bpm: Int? = null,
+    val error: String? = null,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+
+    private val repository = (app as MiWhoopApp).repository
+    private val scanner = BandScanner(app)
+
+    val settings: StateFlow<BandSettings?> = repository.settings
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val syncStatus: StateFlow<SyncStatus> = repository.status
+
+    private val selectedDay = MutableStateFlow(LocalDate.now())
+    val day: StateFlow<LocalDate> = selectedDay.asStateFlow()
+
+    val today: StateFlow<DailyMetricsEntity?> = selectedDay
+        .flatMapLatest { repository.observeDay(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Trailing two weeks, oldest first, for the trend strips. */
+    val history: StateFlow<List<DailyMetricsEntity>> = selectedDay
+        .flatMapLatest { repository.observeRange(it.minusDays(13), it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val yesterday: StateFlow<DailyMetricsEntity?> = history
+        .map { rows -> rows.lastOrNull { it.epochDay == selectedDay.value.minusDays(1).toEpochDay() } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _scanState = MutableStateFlow<ScanState>(ScanState.Idle)
+    val scanState: StateFlow<ScanState> = _scanState.asStateFlow()
+    private var scanJob: Job? = null
+
+    /** Runs a bounded scan; the flow completes on its own timeout. */
+    fun startScan() {
+        scanJob?.cancel()
+        scanJob = viewModelScope.launch {
+            scanner.scan().collect { _scanState.value = it }
+        }
+    }
+
+    fun stopScan() {
+        scanJob?.cancel()
+        scanJob = null
+        val found = when (val state = _scanState.value) {
+            is ScanState.Scanning -> state.found
+            is ScanState.Finished -> state.found
+            else -> emptyList()
+        }
+        _scanState.value = if (found.isEmpty()) ScanState.Idle else ScanState.Finished(found)
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        scanJob?.cancel()
+    }
+
+    private val _heartRateProbe = MutableStateFlow(HeartRateProbe())
+    val heartRateProbe: StateFlow<HeartRateProbe> = _heartRateProbe.asStateFlow()
+
+    fun selectDay(date: LocalDate) {
+        selectedDay.value = date
+    }
+
+    fun syncNow() {
+        BandService.start(getApplication())
+    }
+
+    fun saveBand(mac: String, authKeyHex: String, model: BandModel, onDone: () -> Unit) {
+        viewModelScope.launch {
+            repository.saveBand(mac, authKeyHex, model)
+            onDone()
+        }
+    }
+
+    fun saveProfile(profile: UserProfile, weightKg: Double) {
+        viewModelScope.launch {
+            repository.saveProfile(profile, weightKg)
+            // Every derived number depends on the profile, so the visible window is recomputed.
+            val today = LocalDate.now()
+            (0L..13L).forEach { repository.recomputeDay(today.minusDays(it)) }
+        }
+    }
+
+    fun forgetBand() {
+        viewModelScope.launch { repository.forgetBand() }
+    }
+
+    fun measureHeartRate() {
+        if (_heartRateProbe.value.inProgress) return
+        _heartRateProbe.value = HeartRateProbe(inProgress = true)
+        viewModelScope.launch {
+            val result = repository.measureHeartRateNow()
+            _heartRateProbe.value = result.fold(
+                onSuccess = { HeartRateProbe(bpm = it) },
+                onFailure = { HeartRateProbe(error = it.message ?: "Measurement failed") },
+            )
+        }
+    }
+}

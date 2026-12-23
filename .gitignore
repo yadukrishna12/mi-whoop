@@ -1,0 +1,27 @@
+# Android / Gradle
+*.iml
+.gradle/
+.kotlin/
+local.properties
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+app/release/
+
+# IDE
+.idea/
+*.hprof
+
+# Keystores and anything that signs or authenticates — never commit these
+*.jks
+*.keystore
+keystore.properties
+secrets.properties
+
+# A band auth key is a per-user secret. It belongs in app storage, never in the repo.
+authkey.txt
+*.authkey
+
+# Local staging mirror of the design canvas (the canvas itself is the source of truth)
+design/
