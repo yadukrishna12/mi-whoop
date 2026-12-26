@@ -23,7 +23,7 @@ package com.miwhoop.ui
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.Settings
@@ -51,13 +51,16 @@ import com.miwhoop.ui.theme.MiWhoopColors
 // and a sixth tab would make the other five harder to hit.
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     TODAY("today", "Today", Icons.Filled.Today),
-    STRAIN("strain", "Strain", Icons.Filled.Bolt),
+    TRAIN("train", "Train", Icons.Filled.FitnessCenter),
     SLEEP("sleep", "Sleep", Icons.Filled.Bedtime),
     BODY("body", "Body", Icons.Filled.MonitorWeight),
     TRENDS("trends", "Trends", Icons.Filled.Insights),
 }
 
+// Reached from Today rather than the tab bar: Strain is a detail view of a card already there,
+// and Settings is visited twice a month.
 private const val SETTINGS_ROUTE = "settings"
+private const val STRAIN_ROUTE = "strain"
 
 @Composable
 fun MiWhoopRoot(viewModel: MainViewModel) {
@@ -116,13 +119,15 @@ private fun MainScaffold(viewModel: MainViewModel) {
                 TodayScreen(
                     viewModel = viewModel,
                     onOpenSettings = { navController.navigate(SETTINGS_ROUTE) },
+                    onOpenStrain = { navController.navigate(STRAIN_ROUTE) },
                 )
             }
-            composable(Tab.STRAIN.route) { StrainScreen(viewModel) }
+            composable(Tab.TRAIN.route) { TrainScreen(viewModel) }
             composable(Tab.SLEEP.route) { SleepScreen(viewModel) }
             composable(Tab.BODY.route) { BodyScreen(viewModel) }
             composable(Tab.TRENDS.route) { TrendsScreen(viewModel) }
             composable(SETTINGS_ROUTE) { SettingsScreen(viewModel) }
+            composable(STRAIN_ROUTE) { StrainScreen(viewModel) }
         }
     }
 }

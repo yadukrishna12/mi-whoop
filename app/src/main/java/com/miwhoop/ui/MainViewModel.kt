@@ -28,9 +28,17 @@ import com.miwhoop.ble.BandModel
 import com.miwhoop.ble.BandScanner
 import com.miwhoop.ble.ScanState
 import com.miwhoop.data.BandSettings
+import com.miwhoop.data.LoggedSetEntity
+import com.miwhoop.data.PlannedExercise
+import com.miwhoop.data.ProgramDayEntity
+import com.miwhoop.data.ProgramEntity
+import com.miwhoop.data.SessionEntity
+import com.miwhoop.data.SplitTemplates
 import com.miwhoop.data.DailyMetricsEntity
 import com.miwhoop.data.WeightEntryEntity
 import com.miwhoop.data.SyncStatus
+import com.miwhoop.metrics.MuscleGroup
+import com.miwhoop.metrics.ProgressionTarget
 import com.miwhoop.metrics.SleepSession
 import com.miwhoop.metrics.UserProfile
 import com.miwhoop.sync.BandService
@@ -41,6 +49,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -59,6 +68,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val repository = (app as MiWhoopApp).repository
     private val scanner = BandScanner(app)
+    private val training = (app as MiWhoopApp).trainingRepository
 
     val settings: StateFlow<BandSettings?> = repository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -146,6 +156,76 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setHeightCm(heightCm: Double) {
         if (heightCm <= 0) return
         viewModelScope.launch { repository.setHeightCm(heightCm) }
+    }
+
+    // --- Training ---------------------------------------------------------------------------
+
+    val activeProgram: StateFlow<ProgramEntity?> = training.observeActiveProgram()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val programDays: StateFlow<List<ProgramDayEntity>> = activeProgram
+        .flatMapLatest { program ->
+            if (program == null) flowOf(emptyList()) else training.observeDays(program.id)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val openSession: StateFlow<SessionEntity?> = training.observeOpenSession()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val sessionSets: StateFlow<List<LoggedSetEntity>> = openSession
+        .flatMapLatest { session ->
+            if (session == null) flowOf(emptyList()) else training.observeSets(session.id)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** The plan for whichever day the open session belongs to. */
+    val plannedExercises: StateFlow<List<PlannedExercise>> = openSession
+        .mapLatest { session ->
+            session?.programDayId?.let { training.plannedFor(it) } ?: emptyList()
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** "Beat 80 kg x 8" per exercise, computed from the last time it was trained. */
+    val progressionTargets: StateFlow<Map<String, ProgressionTarget>> =
+        combine(plannedExercises, openSession) { planned, session -> planned to session }
+            .mapLatest { (planned, session) ->
+                if (session == null) return@mapLatest emptyMap()
+                planned.mapNotNull { item ->
+                    training.progressionFor(item.planned, item.exercise, session.id)
+                        ?.let { item.exercise.id to it }
+                }.toMap()
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    val weeklyVolume: StateFlow<Map<MuscleGroup, Double>> = training.observeWeeklyVolume()
+        .mapLatest { training.creditedSets(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    fun chooseTemplate(key: String) {
+        val template = SplitTemplates.byKey(key) ?: return
+        viewModelScope.launch { training.createFromTemplate(template) }
+    }
+
+    fun startSession(day: ProgramDayEntity) {
+        viewModelScope.launch { training.startSession(day.id, day.label) }
+    }
+
+    fun logSet(exerciseId: String, weightKg: Double, reps: Int, rir: Int?) {
+        val session = openSession.value ?: return
+        if (reps <= 0) return
+        val index = sessionSets.value.count { it.exerciseId == exerciseId }
+        viewModelScope.launch {
+            training.logSet(session.id, exerciseId, index, weightKg, reps, rir)
+        }
+    }
+
+    fun deleteSet(id: Long) {
+        viewModelScope.launch { training.deleteSet(id) }
+    }
+
+    fun finishSession() {
+        val session = openSession.value ?: return
+        viewModelScope.launch { training.finishSession(session.id) }
     }
 
     private val _heartRateProbe = MutableStateFlow(HeartRateProbe())

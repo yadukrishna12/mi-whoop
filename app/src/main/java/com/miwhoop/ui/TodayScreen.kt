@@ -20,6 +20,7 @@
  */
 package com.miwhoop.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,7 +57,11 @@ import com.miwhoop.ui.theme.MiWhoopColors
 import kotlin.math.roundToInt
 
 @Composable
-fun TodayScreen(viewModel: MainViewModel, onOpenSettings: () -> Unit = {}) {
+fun TodayScreen(
+    viewModel: MainViewModel,
+    onOpenSettings: () -> Unit = {},
+    onOpenStrain: () -> Unit = {},
+) {
     val metrics by viewModel.today.collectAsStateWithLifecycle()
     val day by viewModel.day.collectAsStateWithLifecycle()
     val status by viewModel.syncStatus.collectAsStateWithLifecycle()
@@ -95,7 +100,7 @@ fun TodayScreen(viewModel: MainViewModel, onOpenSettings: () -> Unit = {}) {
             EmptyState()
         } else {
             RecoveryHero(metrics!!)
-            StrainAndSleep(metrics!!)
+            StrainAndSleep(metrics!!, onOpenStrain)
             VitalsCard(metrics!!)
         }
         Spacer(Modifier.height(24.dp))
@@ -193,13 +198,13 @@ private fun RecoveryHero(metrics: DailyMetricsEntity) {
 }
 
 @Composable
-private fun StrainAndSleep(metrics: DailyMetricsEntity) {
+private fun StrainAndSleep(metrics: DailyMetricsEntity, onOpenStrain: () -> Unit = {}) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         MiniMetricCard(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).clickable(onClick = onOpenStrain),
             title = "STRAIN",
             value = metrics.strain.oneDecimal(),
             caption = strainDescriptor(metrics.strain),

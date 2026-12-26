@@ -118,6 +118,8 @@ fun BodyScreen(viewModel: MainViewModel) {
             onLog = { viewModel.logWeight(it) },
         )
 
+        WeeklyVolumeCard(viewModel)
+
         if (history.size >= 2) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MiWhoopColors.Surface),
@@ -135,6 +137,122 @@ fun BodyScreen(viewModel: MainViewModel) {
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/**
+ * Weekly hard sets per muscle, counting indirect work fractionally.
+ *
+ * Deliberately not drawn as a box to stay inside. The dose-response is a square-root curve with
+ * diminishing returns and no clear plateau, so there is a minimum worth clearing and no ceiling
+ * to be scolded for crossing. See docs/evidence.md section 1.
+ */
+@Composable
+private fun WeeklyVolumeCard(viewModel: MainViewModel) {
+    val volume by viewModel.weeklyVolume.collectAsStateWithLifecycle()
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MiWhoopColors.Surface),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Text(
+                    "HARD SETS THIS WEEK",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MiWhoopColors.Strain,
+                )
+                Text(
+                    "indirect work counts half",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MiWhoopColors.Faint,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+
+            if (volume.isEmpty()) {
+                Text(
+                    "Nothing logged this week. Sets appear here as soon as you train.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MiWhoopColors.Faint,
+                )
+                return@Column
+            }
+
+            val scale = 24.0
+            volume.entries
+                .sortedByDescending { it.value }
+                .forEach { (muscle, sets) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            muscle.label,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MiWhoopColors.Muted,
+                            modifier = Modifier.width(78.dp),
+                        )
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .height(10.dp)
+                                .clip(RoundedCornerShape(3.dp)),
+                        ) {
+                            Canvas(Modifier.fillMaxWidth().height(10.dp)) {
+                                drawRect(MiWhoopColors.SurfaceRaised)
+                                // the productive region, open-ended on the right
+                                drawRect(
+                                    color = Color(0xFF1D2836),
+                                    topLeft = Offset(size.width * (10f / scale.toFloat()), 0f),
+                                    size = androidx.compose.ui.geometry.Size(
+                                        size.width * (1f - 10f / scale.toFloat()),
+                                        size.height,
+                                    ),
+                                )
+                                val fraction = (sets / scale).coerceIn(0.0, 1.0).toFloat()
+                                drawRect(
+                                    color = if (sets < 4) {
+                                        MiWhoopColors.RecoveryYellow
+                                    } else {
+                                        MiWhoopColors.Strain
+                                    },
+                                    size = androidx.compose.ui.geometry.Size(
+                                        size.width * fraction,
+                                        size.height,
+                                    ),
+                                )
+                                // minimum effective dose marker
+                                val markerX = size.width * (4f / scale.toFloat())
+                                drawRect(
+                                    color = MiWhoopColors.OnSurface,
+                                    topLeft = Offset(markerX, 0f),
+                                    size = androidx.compose.ui.geometry.Size(1.5f, size.height),
+                                )
+                            }
+                        }
+                        Text(
+                            if (sets % 1.0 == 0.0) sets.roundToInt().toString()
+                            else String.format(Locale.US, "%.1f", sets),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MiWhoopColors.OnSurface,
+                            modifier = Modifier.width(34.dp),
+                        )
+                    }
+                }
+
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "The line marks the minimum worth clearing. More keeps helping with diminishing " +
+                    "returns, so there is no upper limit drawn here.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MiWhoopColors.Faint,
+            )
+        }
     }
 }
 

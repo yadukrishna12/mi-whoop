@@ -28,17 +28,24 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.miwhoop.data.BandRepository
+import com.miwhoop.data.TrainingRepository
 import com.miwhoop.sync.SyncWorker
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 class MiWhoopApp : Application() {
 
     val repository: BandRepository by lazy { BandRepository(this) }
+    val trainingRepository: TrainingRepository by lazy { TrainingRepository(this) }
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
         scheduleBackgroundSync()
+        // The exercise library has to exist before any programme can reference it.
+        CoroutineScope(Dispatchers.IO).launch { trainingRepository.seedLibrary() }
     }
 
     private fun createNotificationChannel() {
